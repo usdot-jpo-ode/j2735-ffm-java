@@ -1,0 +1,66 @@
+name: CARMA build (TCR and TCM)
+
+# Builds and tests the CARMA libasnapplication.so (see carma/README.md) and tests the Java library with it.
+# On a release, attaches j2735-ffm-carma-linux-amd64.tar.gz (the libraries and the jar) and its SHA-256
+# to the release, so projects such as CARMA Cloud can download it without a token.
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - develop
+  release:
+    types:
+      - published
+
+jobs:
+  carma:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Build and test the CARMA library
+        run: docker build -f carma/Dockerfile --output type=local,dest=carma-out .
+
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '22'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: '8.13'
+
+      - name: Test the Java library with the CARMA library
+        env:
+          CARMA_LIBASNAPPLICATION: ${{ github.workspace }}/carma-out/libasnapplication.so
+        run: |
+          chmod +x gradlew
+          ./gradlew build test
+        working-directory: j2735-2024-ffm-lib
+
+      - name: Package
+        run: |
+          cp j2735-2024-ffm-lib/build/libs/j2735-2024-ffm-lib-*.jar carma-out/
+          rm -f carma-out/*-plain.jar
+          tar -czf j2735-ffm-carma-linux-amd64.tar.gz -C carma-out .
+          sha256sum j2735-ffm-carma-linux-amd64.tar.gz | tee j2735-ffm-carma-linux-amd64.tar.gz.sha256
+          tar -tzf j2735-ffm-carma-linux-amd64.tar.gz
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: j2735-ffm-carma-linux-amd64
+          path: |
+            j2735-ffm-carma-linux-amd64.tar.gz
+            j2735-ffm-carma-linux-amd64.tar.gz.sha256
+
+      - name: Attach to the release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "${{ github.event.release.tag_name }}" \
+            j2735-ffm-carma-linux-amd64.tar.gz j2735-ffm-carma-linux-amd64.tar.gz.sha256 --clobber

@@ -106,6 +106,10 @@ cp libasnapplication.so ../j2735-2024-ffm-lib/src/test/resources/j2735ffm/
 cp asnapplication.dll ../j2735-2024-ffm-lib/src/test/resources/j2735ffm/
 ```
 
+### CARMA build (TCR and TCM)
+
+The [carma](carma/README.md) folder builds a separate Linux `libasnapplication.so` with the CARMA Traffic Control Request (TCR) and Traffic Control Message (TCM), for CARMA Cloud. It uses STOL's J2735 2024 library in place of the asn1_codec generated files, and doesn't change the build above. See [carma/README.md](carma/README.md).
+
 ## Unit Tests
 
 The unit tests can be run in either Linux or Windows.
